@@ -1,0 +1,73 @@
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// Estado del ciclo de vida de una promoción.
+enum PromotionStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  FINISHED
+  CANCELLED
+}
+
+/// Tipo de evento emitido por una promoción.
+enum PromotionEventType {
+  CREATED
+  UPDATED
+  ACTIVATED
+  PAUSED
+  FINISHED
+  CANCELLED
+}
+
+/// Estado de procesamiento del evento en la cola.
+enum EventProcessingStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+model Promotion {
+  id           Int             @id @default(autoincrement())
+  campaignName String          @map("campaign_name") @db.VarChar(120)
+  sellerId     Int             @map("seller_id")
+  amount       Decimal         @db.Decimal(14, 2)
+  status       PromotionStatus @default(ACTIVE)
+  typeMoney    String          @map("type_money") @db.VarChar(3)
+  country      String          @db.VarChar(60)
+  createdAt    DateTime        @default(now()) @map("created_at")
+  finishAt     DateTime        @map("finish_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+
+  events PromotionEvent[]
+
+  @@index([sellerId])
+  @@index([status])
+  @@index([finishAt])
+  @@map("promotions")
+}
+
+model PromotionEvent {
+  id          Int                   @id @default(autoincrement())
+  promotionId Int                   @map("promotion_id")
+  promotion   Promotion             @relation(fields: [promotionId], references: [id], onDelete: Cascade)
+  type        PromotionEventType
+  payload     Json?
+  jobId       String?               @map("job_id")
+  status      EventProcessingStatus @default(PENDING)
+  error       String?
+  attempts    Int                   @default(0)
+  createdAt   DateTime              @default(now()) @map("created_at")
+  processedAt DateTime?             @map("processed_at")
+
+  @@index([promotionId, createdAt])
+  @@index([status])
+  @@map("promotion_events")
+}

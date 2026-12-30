@@ -1,0 +1,55 @@
+services:
+  api:
+    build: .
+    container_name: promos-api
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+      DATABASE_URL: postgresql://promos:promos@postgres:5432/promos?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      PROMOTIONS_QUEUE_PREFIX: promos
+      SEED_ON_START: 'true'
+    ports:
+      - '3000:3000'
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: promos-postgres
+    environment:
+      POSTGRES_USER: promos
+      POSTGRES_PASSWORD: promos
+      POSTGRES_DB: promos
+    ports:
+      - '5433:5432'
+    volumes:
+      - promos_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U promos -d promos']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: promos-redis
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '6379:6379'
+    volumes:
+      - promos_redis:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  promos_pgdata:
+  promos_redis:

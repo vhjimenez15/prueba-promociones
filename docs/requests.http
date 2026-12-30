@@ -1,0 +1,119 @@
+### Archivo para la extensión "REST Client" de VS Code (o IntelliJ HTTP Client).
+### Ejecuta cada bloque con "Send Request". La API debe estar en http://localhost:3000
+
+@baseUrl = http://localhost:3000
+
+### 0. Health
+GET {{baseUrl}}/
+
+### 1. Listar promociones (datos de referencia ya cargados por el seed)
+GET {{baseUrl}}/promotions
+
+### 2. Filtrar por estado / país / vendedor, con paginación
+GET {{baseUrl}}/promotions?status=ACTIVE&country=chile&sellerId=98421&page=1&limit=10
+
+### 3. Detalle
+GET {{baseUrl}}/promotions/1
+
+### 4. Crear promoción (nace ACTIVE y programa su finalización automática en finishAt)
+# @name crear
+POST {{baseUrl}}/promotions
+Content-Type: application/json
+
+{
+  "campaignName": "Promo Navidad",
+  "sellerId": 777,
+  "amount": 25000,
+  "typeMoney": "CLP",
+  "country": "chile",
+  "finishAt": "2027-12-24T23:59:59Z"
+}
+
+### 5. Crear promoción que se finaliza sola en ~1 minuto (cambia la fecha por una cercana a "ahora")
+POST {{baseUrl}}/promotions
+Content-Type: application/json
+
+{
+  "campaignName": "Promo Flash",
+  "sellerId": 555,
+  "amount": 9990.5,
+  "typeMoney": "clp",
+  "country": " Chile ",
+  "finishAt": "2026-12-30T15:00:00Z"
+}
+
+### 6. Crear en DRAFT
+POST {{baseUrl}}/promotions
+Content-Type: application/json
+
+{
+  "campaignName": "Promo Borrador",
+  "sellerId": 123,
+  "amount": 1000,
+  "typeMoney": "USD",
+  "country": "peru",
+  "finishAt": "2027-03-01T00:00:00Z",
+  "status": "DRAFT"
+}
+
+### 7. Transiciones de estado (usa el id devuelto en el paso 4)
+POST {{baseUrl}}/promotions/{{crear.response.body.id}}/pause
+
+###
+POST {{baseUrl}}/promotions/{{crear.response.body.id}}/activate
+
+###
+POST {{baseUrl}}/promotions/{{crear.response.body.id}}/finish
+
+### Transición inválida -> 409 (una FINISHED no puede pausarse)
+POST {{baseUrl}}/promotions/{{crear.response.body.id}}/pause
+
+### 8. Actualizar (monto y fecha de término)
+PATCH {{baseUrl}}/promotions/1
+Content-Type: application/json
+
+{
+  "amount": 18000,
+  "finishAt": "2027-07-01T12:00:00Z"
+}
+
+### 9. Historial de eventos de una promoción
+GET {{baseUrl}}/promotions/{{crear.response.body.id}}/events
+
+### 10. Importar los datos de referencia (misma forma que datos.json)
+POST {{baseUrl}}/promotions/import
+Content-Type: application/json
+
+[
+  {
+    "id": 1,
+    "campaignName": "Promo Cyber Monday",
+    "sellerId": 98421,
+    "amount": 15000.0,
+    "status": "ACTIVE",
+    "createdAt": "2027-06-10T14:30:00",
+    "finishAt": "2027-06-10T14:30:00",
+    "typeMoney": "CLP",
+    "country": "chile"
+  }
+]
+
+### 11. Estado de la cola BullMQ
+GET {{baseUrl}}/promotions/queue/stats
+
+### 12. Re-encolar eventos pendientes (outbox)
+POST {{baseUrl}}/promotions/events/redispatch
+
+### 13. Validación -> 400 con un mensaje por campo
+POST {{baseUrl}}/promotions
+Content-Type: application/json
+
+{
+  "campaignName": "",
+  "amount": 0,
+  "typeMoney": "PESOS",
+  "finishAt": "2020-01-01"
+}
+
+### 14. Eliminar
+DELETE {{baseUrl}}/promotions/{{crear.response.body.id}}
